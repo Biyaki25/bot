@@ -45,6 +45,10 @@
         font-weight: bold;
         color: var(--text-prominent);
         margin-right: auto;
+
+        @include mobile-screen {
+            flex-basis: 100%;
+        }
     }
 
     // Compact "card" selectors so the header stays tidy on wide/fullscreen instead of the controls
@@ -55,6 +59,17 @@
 
         &--small {
             width: 8rem;
+        }
+
+        // Phones: the three selectors share one row instead of squeezing into fixed widths.
+        @include mobile-screen {
+            flex: 1 1 0;
+            min-width: 0;
+            width: auto;
+
+            &:not(&--small) {
+                flex-grow: 2;
+            }
         }
 
         .dc-select-native__container {
@@ -87,6 +102,10 @@
         &:disabled {
             opacity: 0.7;
             cursor: progress;
+        }
+
+        @include mobile-screen {
+            flex-basis: 100%;
         }
     }
 
