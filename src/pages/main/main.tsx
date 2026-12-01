@@ -21,6 +21,7 @@ import useTMB from '@/hooks/useTMB';
 import { handleOidcAuthFailure } from '@/utils/auth-utils';
 import {
     LabelPairedAndroidCaptionIcon,
+    LabelPairedArrowUpArrowDownCaptionRegularIcon,
     LabelPairedChartLineCaptionRegularIcon,
     LabelPairedChartTradingviewCaptionRegularIcon,
     LabelPairedGaugeMaxCaptionRegularIcon,
@@ -28,8 +29,10 @@ import {
     LabelPairedGrid2CaptionRegularIcon,
     LabelPairedLightbulbCaptionRegularIcon,
     LabelPairedObjectsColumnCaptionRegularIcon,
+    LabelPairedPercentCaptionRegularIcon,
     LabelPairedPuzzlePieceTwoCaptionBoldIcon,
     LabelPairedSearchCaptionRegularIcon,
+    LabelPairedShieldCheckCaptionRegularIcon,
     LabelPairedSignalCaptionRegularIcon,
     LabelPairedSlidersCaptionRegularIcon,
     LabelPairedUsersCaptionRegularIcon,
@@ -56,6 +59,9 @@ const DigitPsychology = lazy(() => import('../digit-psychology'));
 const Tools = lazy(() => import('../tools'));
 const Agent = lazy(() => import('../agent'));
 const CopyTrading = lazy(() => import('../copy-trading'));
+const AnalysisTool = lazy(() => import('../analysis-tool'));
+const ManualTrader = lazy(() => import('../manual-trader'));
+const RiskCalculator = lazy(() => import('../risk-calculator'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -102,6 +108,9 @@ const AppWrapper = observer(() => {
         'tools',
         'agent',
         'copy_trading',
+        'analysis_tool',
+        'manual_trader',
+        'risk_calculator',
     ];
     const { isDesktop } = useDevice();
     const location = useLocation();
@@ -121,7 +130,7 @@ const AppWrapper = observer(() => {
 
     React.useEffect(() => {
         const el_dashboard = document.getElementById('id-dbot-dashboard');
-        const el_last_tab = document.getElementById('id-copy-trading');
+        const el_last_tab = document.getElementById('id-risk-calculator');
 
         const observer_dashboard = new window.IntersectionObserver(
             ([entry]) => {
@@ -592,6 +601,69 @@ const AppWrapper = observer(() => {
                                     }
                                 >
                                     <CopyTrading />
+                                </Suspense>
+                            </div>
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedPercentCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--tab-icon-analysis-tool)'
+                                        />
+                                        <Localize i18n_default_text='Analysis Tool' />
+                                    </>
+                                }
+                                id='id-analysis-tool'
+                            >
+                                <Suspense
+                                    fallback={
+                                        <ChunkLoader message={localize('Please wait, loading analysis tool...')} />
+                                    }
+                                >
+                                    <AnalysisTool />
+                                </Suspense>
+                            </div>
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedArrowUpArrowDownCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--tab-icon-manual-trader)'
+                                        />
+                                        <Localize i18n_default_text='Manual Trader' />
+                                    </>
+                                }
+                                id='id-manual-trader'
+                            >
+                                <Suspense
+                                    fallback={
+                                        <ChunkLoader message={localize('Please wait, loading manual trader...')} />
+                                    }
+                                >
+                                    <ManualTrader />
+                                </Suspense>
+                            </div>
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedShieldCheckCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--tab-icon-risk-calculator)'
+                                        />
+                                        <Localize i18n_default_text='Risk Calculator' />
+                                    </>
+                                }
+                                id='id-risk-calculator'
+                            >
+                                <Suspense
+                                    fallback={
+                                        <ChunkLoader message={localize('Please wait, loading risk calculator...')} />
+                                    }
+                                >
+                                    <RiskCalculator />
                                 </Suspense>
                             </div>
                         </Tabs>

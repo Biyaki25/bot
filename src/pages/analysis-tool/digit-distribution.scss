@@ -1,0 +1,185 @@
+/**
+ * @define digit-distribution
+ */
+$digit-most: #2a6ff0;
+$digit-least: #e5484d;
+$digit-current: #f5a524;
+
+.digit-distribution {
+    background: var(--general-main-1);
+    border: 1px solid var(--general-section-1);
+    border-radius: 0.8rem;
+    padding: 1.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
+
+    &__header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.2rem;
+    }
+
+    &__market {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+
+    &__symbol {
+        font-size: 1.4rem;
+        color: var(--text-less-prominent);
+    }
+
+    &__price {
+        font-size: 2.4rem;
+        font-weight: bold;
+        color: var(--text-prominent);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__window {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        font-size: 1.4rem;
+        color: var(--text-general);
+
+        input {
+            width: 9rem;
+            padding: 0.6rem 0.8rem;
+            border: 1px solid var(--border-normal);
+            border-radius: 0.4rem;
+            background: var(--general-main-1);
+            color: var(--text-prominent);
+            font-size: 1.4rem;
+        }
+    }
+
+    &__title {
+        margin: 0;
+        font-size: 1.6rem;
+        font-weight: bold;
+        color: var(--text-prominent);
+    }
+
+    &__digits {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        gap: 0.8rem;
+
+        @media (width <= 640px) {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            row-gap: 1.6rem;
+        }
+    }
+
+    &__digit {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    &__circle {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 6.4rem;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        border: 3px solid var(--general-section-1);
+        background: var(--general-main-1);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition:
+            border-color 0.2s,
+            background-color 0.2s;
+    }
+
+    &__number {
+        font-size: 1.8rem;
+        font-weight: bold;
+        color: var(--text-prominent);
+    }
+
+    &__percentage {
+        font-size: 1.1rem;
+        color: var(--text-less-prominent);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__digit--most &__circle {
+        background: $digit-most;
+        border-color: $digit-most;
+    }
+
+    &__digit--least &__circle {
+        background: $digit-least;
+        border-color: $digit-least;
+    }
+
+    &__digit--most &__number,
+    &__digit--most &__percentage,
+    &__digit--least &__number,
+    &__digit--least &__percentage {
+        color: #fff;
+    }
+
+    &__digit--current &__circle {
+        box-shadow: 0 0 0 3px $digit-current;
+    }
+
+    &__arrow {
+        width: 0;
+        height: 0;
+        border-inline: 0.6rem solid transparent;
+        border-bottom: 0.8rem solid transparent;
+    }
+
+    &__digit--current &__arrow {
+        border-bottom-color: $digit-current;
+    }
+
+    &__legend {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.6rem;
+        font-size: 1.2rem;
+        color: var(--text-general);
+    }
+
+    &__legend-item {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+
+        &:before {
+            content: '';
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+        }
+
+        &--most:before {
+            background: $digit-most;
+        }
+
+        &--least:before {
+            background: $digit-least;
+        }
+
+        &--current:before {
+            box-shadow: 0 0 0 2px $digit-current;
+        }
+    }
+}
