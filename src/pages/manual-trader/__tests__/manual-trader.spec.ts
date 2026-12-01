@@ -73,3 +73,29 @@ describe('manual trader safety', () => {
         auth.setOptionsAccessToken(null);
     });
 });
+
+describe('options token lifetime', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('drops the token shortly before it expires and says why', () => {
+        jest.useFakeTimers();
+        auth.setOptionsAccessToken('test-value', 3600);
+        expect(auth.hasOptionsAccessToken()).toBe(true);
+        jest.advanceTimersByTime(3600 * 1000 - 60 * 1000);
+        expect(auth.hasOptionsAccessToken()).toBe(false);
+        expect(auth.getSignedOutReason()).toMatch(/expired/);
+    });
+
+    it('a manual logout has no reason message', () => {
+        auth.setOptionsAccessToken('test-value', 3600);
+        auth.setOptionsAccessToken(null);
+        expect(auth.getSignedOutReason()).toBe('');
+    });
+
+    it('defaults to demo after a new login', () => {
+        store.setAccountType('real');
+        auth.setOptionsAccessToken('test-value');
+        expect(store.account_type).toBe('demo');
+        auth.setOptionsAccessToken(null);
+    });
+});

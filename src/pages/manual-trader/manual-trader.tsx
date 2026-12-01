@@ -18,6 +18,7 @@ import {
     TTradeType,
 } from './contract-config';
 import { manual_trader_store as store } from './manual-trader-store';
+import TradingLogin from './trading-login';
 import useProposal from './use-proposal';
 import './manual-trader.scss';
 
@@ -193,7 +194,7 @@ const ManualTrader = observer(() => {
     };
 
     let disabled_reason = '';
-    if (!store.has_token) disabled_reason = localize('Sign in again to enable trading (see the note above).');
+    if (!store.has_token) disabled_reason = localize('Log in with Deriv to trade (see above).');
     else if (store.accounts_error) disabled_reason = store.accounts_error;
     else if (!store.account)
         disabled_reason = localize('No active {{type}} options account found.', { type: store.account_type });
@@ -212,11 +213,7 @@ const ManualTrader = observer(() => {
     return (
         <div className='manual-trader'>
             <div className='manual-trader__body'>
-                {!store.has_token && (
-                    <p className='manual-trader__notice' role='status'>
-                        <Localize i18n_default_text='Live quotes are shown below. Buying needs a sign-in with Deriv’s new options API, and your current login does not provide one yet, so the Buy buttons are disabled.' />
-                    </p>
-                )}
+                <TradingLogin />
 
                 <section className='manual-trader__card'>
                     <div className='manual-trader__row'>
