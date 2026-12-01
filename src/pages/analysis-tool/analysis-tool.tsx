@@ -1,5 +1,8 @@
 import React from 'react';
+import { DBOT_TABS } from '@/constants/bot-contents';
+import { useStore } from '@/hooks/useStore';
 import { Localize, localize } from '@deriv-com/translations';
+import { manual_trader_store } from '../manual-trader/manual-trader-store';
 import DigitDistribution from './digit-distribution';
 import { ANALYSIS_WINDOW, computeDigitStats } from './digit-utils';
 import useSyntheticSymbols from './use-synthetic-symbols';
@@ -8,12 +11,27 @@ import './analysis-tool.scss';
 
 export const DEFAULT_ANALYSIS_SYMBOL = '1HZ10V';
 
-type TAnalysisTool = {
-    // Rendered under the Even/Odd bar; Manual Trader wires its preselect buttons in here.
-    renderEvenOddActions?: (symbol: string) => React.ReactNode;
+// Opens Manual Trader with Even/Odd preselected for this market. It never buys: the user still reviews
+// the quote and clicks Buy there.
+const EvenOddActions = ({ symbol }: { symbol: string }) => {
+    const { dashboard } = useStore();
+    const open = () => {
+        manual_trader_store.setPrefill({ symbol, trade_type: 'even_odd' });
+        dashboard.setActiveTab(DBOT_TABS.MANUAL_TRADER);
+    };
+    return (
+        <div className='analysis-tool__actions'>
+            <button type='button' className='analysis-tool__action analysis-tool__action--even' onClick={open}>
+                <Localize i18n_default_text='Trade Even' />
+            </button>
+            <button type='button' className='analysis-tool__action analysis-tool__action--odd' onClick={open}>
+                <Localize i18n_default_text='Trade Odd' />
+            </button>
+        </div>
+    );
 };
 
-const AnalysisTool = ({ renderEvenOddActions }: TAnalysisTool) => {
+const AnalysisTool = () => {
     const symbols = useSyntheticSymbols();
     const [symbol, setSymbol] = React.useState(DEFAULT_ANALYSIS_SYMBOL);
     const [window_size, setWindowSize] = React.useState<number>(ANALYSIS_WINDOW.DEFAULT);
@@ -97,7 +115,7 @@ const AnalysisTool = ({ renderEvenOddActions }: TAnalysisTool) => {
                         />
                         <span className='analysis-tool__bar-odd' />
                     </div>
-                    {renderEvenOddActions?.(symbol)}
+                    <EvenOddActions symbol={symbol} />
                 </section>
             </div>
         </div>

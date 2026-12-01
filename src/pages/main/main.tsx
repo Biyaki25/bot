@@ -21,6 +21,7 @@ import useTMB from '@/hooks/useTMB';
 import { handleOidcAuthFailure } from '@/utils/auth-utils';
 import {
     LabelPairedAndroidCaptionIcon,
+    LabelPairedArrowUpArrowDownCaptionRegularIcon,
     LabelPairedChartLineCaptionRegularIcon,
     LabelPairedChartTradingviewCaptionRegularIcon,
     LabelPairedGaugeMaxCaptionRegularIcon,
@@ -58,6 +59,7 @@ const Tools = lazy(() => import('../tools'));
 const Agent = lazy(() => import('../agent'));
 const CopyTrading = lazy(() => import('../copy-trading'));
 const AnalysisTool = lazy(() => import('../analysis-tool'));
+const ManualTrader = lazy(() => import('../manual-trader'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -105,6 +107,7 @@ const AppWrapper = observer(() => {
         'agent',
         'copy_trading',
         'analysis_tool',
+        'manual_trader',
     ];
     const { isDesktop } = useDevice();
     const location = useLocation();
@@ -124,7 +127,7 @@ const AppWrapper = observer(() => {
 
     React.useEffect(() => {
         const el_dashboard = document.getElementById('id-dbot-dashboard');
-        const el_last_tab = document.getElementById('id-analysis-tool');
+        const el_last_tab = document.getElementById('id-manual-trader');
 
         const observer_dashboard = new window.IntersectionObserver(
             ([entry]) => {
@@ -616,6 +619,27 @@ const AppWrapper = observer(() => {
                                     }
                                 >
                                     <AnalysisTool />
+                                </Suspense>
+                            </div>
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedArrowUpArrowDownCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--tab-icon-manual-trader)'
+                                        />
+                                        <Localize i18n_default_text='Manual Trader' />
+                                    </>
+                                }
+                                id='id-manual-trader'
+                            >
+                                <Suspense
+                                    fallback={
+                                        <ChunkLoader message={localize('Please wait, loading manual trader...')} />
+                                    }
+                                >
+                                    <ManualTrader />
                                 </Suspense>
                             </div>
                         </Tabs>
