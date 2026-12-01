@@ -62,3 +62,19 @@ export const calculateMartingale = (inputs: TMartingaleInputs): TMartingaleResul
         steps,
     };
 };
+
+// Risk presets for auto mode: the most of the capital a full losing streak may cost.
+export const RISK_PRESETS = Object.freeze([
+    { id: 'low', label: 'Low', max_loss_percent: 10 },
+    { id: 'medium', label: 'Medium', max_loss_percent: 25 },
+    { id: 'high', label: 'High', max_loss_percent: 50 },
+] as const);
+
+// Auto mode: the stake % at which `losses_in_row` losses (stakes growing by `multiplier`) cost exactly
+// `max_loss_percent` of the capital. Floored to 2 decimals so rounding never pushes the loss above the limit.
+export const stakePercentForMaxLoss = (max_loss_percent: number, losses_in_row: number, multiplier: number) => {
+    if (!(max_loss_percent > 0) || !(losses_in_row >= 1) || !(multiplier >= 1)) return 0;
+    let units = 0;
+    for (let k = 0; k < losses_in_row; k++) units += multiplier ** k;
+    return Math.floor((max_loss_percent / units) * 100) / 100;
+};

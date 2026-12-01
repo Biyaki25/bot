@@ -1,10 +1,13 @@
 import React from 'react';
 import classNames from 'classnames';
 import { Localize, localize } from '@deriv-com/translations';
+import { CALC_CURRENCIES, convert, fetchKesPerUsdt, formatMoney, TCalcCurrency } from './currency';
 import {
     calculateMartingale,
     MARTINGALE_DEFAULTS,
     MAX_LOSSES_IN_ROW,
+    RISK_PRESETS,
+    stakePercentForMaxLoss,
     TMartingaleInputs,
     TMartingaleResult,
     validateInputs,
@@ -12,10 +15,17 @@ import {
 import './martingale-calculator.scss';
 
 type TMartingaleCalculator = {
-    currency: string;
-    // Shown only when the values can be applied to the bot (e.g. logged in with the same currency).
-    onUseValues?: (result: TMartingaleResult, inputs: TMartingaleInputs) => void;
+    defaultCurrency: TCalcCurrency;
+    // Logged-in account balance in USDT, offered as the starting capital.
+    balanceUsdt?: number;
+    // Shown only when the values can be applied to the bot. Always receives USDT amounts.
+    onUseValues?: (result_usdt: TMartingaleResult, inputs: TMartingaleInputs) => void;
 };
+
+// Deriv's smallest stake for these contracts (also Manual Trader's minimum).
+const MIN_STAKE_USDT = 0.35;
+
+type TRateStatus = 'loading' | 'live' | 'manual' | 'failed';
 
 type TField = {
     name: keyof TMartingaleInputs;
@@ -26,9 +36,38 @@ type TField = {
     suffix?: string;
 };
 
-const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) => {
+const MartingaleCalculator = ({ defaultCurrency, balanceUsdt, onUseValues }: TMartingaleCalculator) => {
+    // Auto: the user picks how much of the capital a full losing streak may cost; the stake % follows.
+    const [mode, setMode] = React.useState<'auto' | 'manual'>('auto');
+    const [max_loss_input, setMaxLossInput] = React.useState(String(RISK_PRESETS[1].max_loss_percent));
+    const [currency, setCurrency] = React.useState<TCalcCurrency>(defaultCurrency);
+    const [rate_input, setRateInput] = React.useState('');
+    const [rate_status, setRateStatus] = React.useState<TRateStatus>('loading');
+    const [rate_updated, setRateUpdated] = React.useState('');
+
+    React.useEffect(() => {
+        let is_active = true;
+        fetchKesPerUsdt()
+            .then(({ kes_per_usdt, updated_at }) => {
+                if (!is_active) return;
+                // Don't overwrite a rate the user already typed.
+                setRateInput(prev => prev || kes_per_usdt.toFixed(2));
+                setRateStatus(prev => (prev === 'manual' ? prev : 'live'));
+                setRateUpdated(updated_at);
+            })
+            .catch(() => is_active && setRateStatus(prev => (prev === 'manual' ? prev : 'failed')));
+        return () => {
+            is_active = false;
+        };
+    }, []);
+
+    const rate = Number(rate_input);
+    const has_rate = rate > 0;
+    const other: TCalcCurrency = currency === 'USDT' ? 'KES' : 'USDT';
+
     const [values, setValues] = React.useState<Record<keyof TMartingaleInputs, string>>({
-        capital: String(MARTINGALE_DEFAULTS.capital),
+        // 1000 KES is under 8 USDT, too little for Deriv's minimum stake once split across a losing streak.
+        capital: String(defaultCurrency === 'KES' ? 10000 : MARTINGALE_DEFAULTS.capital),
         stake_percent: String(MARTINGALE_DEFAULTS.stake_percent),
         take_profit_multiple: String(MARTINGALE_DEFAULTS.take_profit_multiple),
         losses_in_row: String(MARTINGALE_DEFAULTS.losses_in_row),
@@ -36,18 +75,63 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
     });
     const [applied, setApplied] = React.useState(false);
 
+    const max_loss_percent = Number(max_loss_input);
+    const max_loss_error =
+        mode === 'auto' && !(max_loss_percent > 0 && max_loss_percent <= 100)
+            ? localize('Enter a percentage between 0 and 100.')
+            : '';
+    const auto_stake_percent = stakePercentForMaxLoss(
+        max_loss_percent,
+        Number(values.losses_in_row),
+        Number(values.multiplier)
+    );
+    // In auto mode the stake % is derived from the risk limit rather than typed.
+    const shown_values = mode === 'auto' ? { ...values, stake_percent: String(auto_stake_percent) } : values;
+
     const inputs: TMartingaleInputs = {
         capital: Number(values.capital),
-        stake_percent: Number(values.stake_percent),
+        stake_percent: Number(shown_values.stake_percent),
         take_profit_multiple: Number(values.take_profit_multiple),
         losses_in_row: Number(values.losses_in_row),
         multiplier: Number(values.multiplier),
     };
     const errors = validateInputs(inputs);
+    if (mode === 'auto' && inputs.stake_percent > 0 && inputs.stake_percent < 0.01)
+        errors.stake_percent = localize(
+            'The risk limit is too small for this many losses. Raise it or lower the losses.'
+        );
     const is_valid = Object.keys(errors).length === 0;
-    const result = is_valid ? calculateMartingale(inputs) : null;
-    const money = (value: number) =>
-        `${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+    const result = is_valid && !max_loss_error ? calculateMartingale(inputs) : null;
+    const money = (value: number) => formatMoney(value, currency);
+    const otherMoney = (value: number) => (has_rate ? formatMoney(convert(value, currency, other, rate), other) : '');
+    const both = (value: number) => (has_rate ? `${money(value)} (≈ ${otherMoney(value)})` : money(value));
+    const amount = (value: number) => (
+        <>
+            {money(value)}
+            {has_rate && <span className='martingale-calculator__alt'>≈ {otherMoney(value)}</span>}
+        </>
+    );
+
+    // Keeps the same scenario when switching currency: the capital is converted at the current rate.
+    const switchCurrency = (next: TCalcCurrency) => {
+        if (next === currency) return;
+        setApplied(false);
+        if (has_rate && Number(values.capital) > 0) {
+            const converted = convert(Number(values.capital), currency, next, rate);
+            setValues(prev => ({ ...prev, capital: String(Math.round(converted * 100) / 100) }));
+        }
+        setCurrency(next);
+    };
+
+    const balance_in_currency =
+        balanceUsdt && balanceUsdt > 0 && (currency === 'USDT' || has_rate)
+            ? Math.floor(convert(balanceUsdt, 'USDT', currency, rate) * 100) / 100
+            : null;
+
+    const stake_usdt =
+        result && (currency === 'USDT' || has_rate) ? convert(result.stake, currency, 'USDT', rate) : null;
+
+    const can_apply = !!onUseValues && stake_usdt !== null && stake_usdt >= MIN_STAKE_USDT;
 
     const fields: TField[] = [
         { name: 'capital', label: localize('Initial capital ({{currency}})', { currency }), min: 1, step: 1 },
@@ -73,6 +157,138 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
                 <h3 className='martingale-calculator__title'>
                     <Localize i18n_default_text='Martingale risk calculator' />
                 </h3>
+                <div className='martingale-calculator__currency-row'>
+                    <div
+                        className='martingale-calculator__segmented'
+                        role='radiogroup'
+                        aria-label={localize('Enter amounts in')}
+                    >
+                        {CALC_CURRENCIES.map(item => (
+                            <button
+                                key={item}
+                                type='button'
+                                role='radio'
+                                aria-checked={currency === item}
+                                className={classNames({ 'is-active': currency === item })}
+                                onClick={() => switchCurrency(item)}
+                            >
+                                {item}
+                            </button>
+                        ))}
+                    </div>
+                    <label className='martingale-calculator__rate'>
+                        <span>1 USDT =</span>
+                        <input
+                            type='number'
+                            inputMode='decimal'
+                            min={0}
+                            step={0.01}
+                            value={rate_input}
+                            placeholder={rate_status === 'loading' ? localize('Loading…') : ''}
+                            aria-label={localize('KES per USDT')}
+                            aria-invalid={rate_status !== 'loading' && !has_rate}
+                            onChange={e => {
+                                setRateInput(e.target.value);
+                                setRateStatus('manual');
+                            }}
+                        />
+                        <span>KES</span>
+                    </label>
+                    <span className='martingale-calculator__hint'>
+                        {rate_status === 'loading' && localize('Fetching today’s rate…')}
+                        {rate_status === 'live' &&
+                            localize('Live rate (USDT treated as 1 USD), updated {{time}}. You can edit it.', {
+                                time: rate_updated,
+                            })}
+                        {rate_status === 'manual' && localize('Using your rate.')}
+                        {rate_status === 'failed' && localize('Couldn’t fetch the live rate. Enter today’s KES rate.')}
+                    </span>
+                </div>
+                <div className='martingale-calculator__currency-row'>
+                    <div className='martingale-calculator__segmented' role='radiogroup' aria-label={localize('Mode')}>
+                        {(['auto', 'manual'] as const).map(item => (
+                            <button
+                                key={item}
+                                type='button'
+                                role='radio'
+                                aria-checked={mode === item}
+                                className={classNames({ 'is-active': mode === item })}
+                                onClick={() => {
+                                    setApplied(false);
+                                    // Manual starts from the stake auto mode worked out.
+                                    if (item === 'manual' && mode === 'auto' && auto_stake_percent > 0)
+                                        setValues(prev => ({ ...prev, stake_percent: String(auto_stake_percent) }));
+                                    setMode(item);
+                                }}
+                            >
+                                {item === 'auto' ? localize('Auto risk') : localize('Manual')}
+                            </button>
+                        ))}
+                    </div>
+                    {balance_in_currency !== null && (
+                        <button
+                            type='button'
+                            className='martingale-calculator__link'
+                            onClick={() => {
+                                setApplied(false);
+                                setValues(prev => ({ ...prev, capital: String(balance_in_currency) }));
+                            }}
+                        >
+                            <Localize
+                                i18n_default_text='Use my balance ({{amount}})'
+                                values={{ amount: money(balance_in_currency) }}
+                            />
+                        </button>
+                    )}
+                </div>
+                {mode === 'auto' && (
+                    <div className='martingale-calculator__auto'>
+                        <span className='martingale-calculator__hint'>
+                            <Localize i18n_default_text='Most of your capital you accept losing in one losing streak:' />
+                        </span>
+                        <div
+                            className='martingale-calculator__segmented'
+                            role='radiogroup'
+                            aria-label={localize('Risk level')}
+                        >
+                            {RISK_PRESETS.map(preset => (
+                                <button
+                                    key={preset.id}
+                                    type='button'
+                                    role='radio'
+                                    aria-checked={max_loss_percent === preset.max_loss_percent}
+                                    className={classNames({
+                                        'is-active': max_loss_percent === preset.max_loss_percent,
+                                    })}
+                                    onClick={() => {
+                                        setApplied(false);
+                                        setMaxLossInput(String(preset.max_loss_percent));
+                                    }}
+                                >
+                                    {localize(preset.label)} {preset.max_loss_percent}%
+                                </button>
+                            ))}
+                        </div>
+                        <span className='martingale-calculator__input martingale-calculator__input--small'>
+                            <input
+                                type='number'
+                                inputMode='decimal'
+                                min={1}
+                                max={100}
+                                step={1}
+                                value={max_loss_input}
+                                aria-label={localize('Maximum loss (% of capital)')}
+                                aria-invalid={!!max_loss_error}
+                                onChange={e => {
+                                    setApplied(false);
+                                    setMaxLossInput(e.target.value);
+                                }}
+                            />
+                            <span className='martingale-calculator__suffix'>%</span>
+                        </span>
+                        {max_loss_error && <span className='martingale-calculator__error'>{max_loss_error}</span>}
+                    </div>
+                )}
                 <div className='martingale-calculator__fields'>
                     {fields.map(({ name, label, min, max, step, suffix }) => (
                         <label key={name} className='martingale-calculator__field'>
@@ -84,8 +300,9 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
                                     min={min}
                                     max={max}
                                     step={step}
-                                    value={values[name]}
+                                    value={shown_values[name]}
                                     aria-invalid={!!errors[name]}
+                                    readOnly={mode === 'auto' && name === 'stake_percent'}
                                     onChange={e => {
                                         setApplied(false);
                                         setValues(prev => ({ ...prev, [name]: e.target.value }));
@@ -93,6 +310,11 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
                                 />
                                 {suffix && <span className='martingale-calculator__suffix'>{suffix}</span>}
                             </span>
+                            {mode === 'auto' && name === 'stake_percent' && !errors[name] && (
+                                <span className='martingale-calculator__hint'>
+                                    <Localize i18n_default_text='Set automatically from your risk limit.' />
+                                </span>
+                            )}
                             {errors[name] && <span className='martingale-calculator__error'>{errors[name]}</span>}
                         </label>
                     ))}
@@ -106,22 +328,30 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
                             <dt>
                                 <Localize i18n_default_text='Stake' />
                             </dt>
-                            <dd>{money(result.stake)}</dd>
+                            <dd>{amount(result.stake)}</dd>
                         </div>
                         <div>
                             <dt>
                                 <Localize i18n_default_text='Take profit' />
                             </dt>
-                            <dd className='martingale-calculator__profit'>{money(result.take_profit)}</dd>
+                            <dd className='martingale-calculator__profit'>{amount(result.take_profit)}</dd>
                         </div>
                         <div>
                             <dt>
                                 <Localize i18n_default_text='Stop loss' />
                             </dt>
-                            <dd className='martingale-calculator__loss'>{money(result.stop_loss)}</dd>
+                            <dd className='martingale-calculator__loss'>{amount(result.stop_loss)}</dd>
                         </div>
                     </dl>
 
+                    {stake_usdt !== null && stake_usdt < MIN_STAKE_USDT && (
+                        <p className='martingale-calculator__warning martingale-calculator__warning--high' role='alert'>
+                            <Localize
+                                i18n_default_text='The first stake (≈ {{stake}} USDT) is below Deriv’s minimum stake of {{min}} USD, so the bot could not place it. Increase your capital or your risk limit, or lower the losses in a row.'
+                                values={{ stake: stake_usdt.toFixed(2), min: MIN_STAKE_USDT }}
+                            />
+                        </p>
+                    )}
                     <p
                         className={classNames(
                             'martingale-calculator__warning',
@@ -133,7 +363,7 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
                             i18n_default_text='{{count}} losses in a row would cost {{amount}}, which is {{percent}}% of your capital. Losing streaks longer than this can and do happen.'
                             values={{
                                 count: inputs.losses_in_row,
-                                amount: money(result.stop_loss),
+                                amount: both(result.stop_loss),
                                 percent: result.stop_loss_percent.toFixed(1),
                             }}
                         />
@@ -161,8 +391,8 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
                                 {result.steps.map(({ step, stake, total_lost }) => (
                                     <tr key={step}>
                                         <td>{step}</td>
-                                        <td>{money(stake)}</td>
-                                        <td>{money(total_lost)}</td>
+                                        <td>{amount(stake)}</td>
+                                        <td>{amount(total_lost)}</td>
                                         <td>{((total_lost / inputs.capital) * 100).toFixed(1)}%</td>
                                     </tr>
                                 ))}
@@ -175,8 +405,12 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
                             <button
                                 type='button'
                                 className='martingale-calculator__button'
+                                disabled={!can_apply}
                                 onClick={() => {
-                                    onUseValues(result, inputs);
+                                    if (!can_apply) return;
+                                    // The bot trades in the account's dollar currency: recompute from the USDT capital.
+                                    const capital_usdt = convert(inputs.capital, currency, 'USDT', rate);
+                                    onUseValues(calculateMartingale({ ...inputs, capital: capital_usdt }), inputs);
                                     setApplied(true);
                                 }}
                             >
@@ -186,7 +420,7 @@ const MartingaleCalculator = ({ currency, onUseValues }: TMartingaleCalculator) 
                                 {applied
                                     ? localize('Applied to Trade Setup. Review them there before running the bot.')
                                     : localize(
-                                          'Fills stake, take profit, stop loss and martingale size in Trade Setup.'
+                                          'Fills stake, take profit, stop loss (in USDT) and martingale size in Trade Setup.'
                                       )}
                             </span>
                         </div>
