@@ -11,7 +11,6 @@ import {
     DURATION_LIMITS,
     getBarrierRange,
     isStakeValid,
-    QUOTE_STALE_MS,
     STAKE_LIMITS,
     TContractType,
     TDurationUnit,
@@ -23,15 +22,6 @@ import useProposal from './use-proposal';
 import './manual-trader.scss';
 
 const DEFAULT_SYMBOL = '1HZ10V';
-
-const useNow = (interval_ms: number) => {
-    const [now, setNow] = React.useState(Date.now());
-    React.useEffect(() => {
-        const id = setInterval(() => setNow(Date.now()), interval_ms);
-        return () => clearInterval(id);
-    }, [interval_ms]);
-    return now;
-};
 
 type TQuoteCard = {
     label: string;
@@ -46,13 +36,10 @@ type TQuoteCard = {
 const QuoteCard = observer(
     ({ label, contract_type, params, stake, currency, can_trade, disabled_reason }: TQuoteCard) => {
         const { quote, error } = useProposal(params);
-        const now = useNow(1000);
-        const is_stale = !!quote && now - quote.received_at > QUOTE_STALE_MS;
 
         let reason = disabled_reason;
         if (!reason && error) reason = error;
         else if (!reason && !quote) reason = localize('Waiting for a quote…');
-        else if (!reason && is_stale) reason = localize('Quote is out of date. Waiting for a fresh price…');
         const is_disabled = !can_trade || !!reason || !params || !quote;
 
         return (
@@ -84,8 +71,8 @@ const QuoteCard = observer(
                     className='manual-trader__buy'
                     disabled={is_disabled}
                     onClick={() => {
-                        // Re-checked at click time: the button may have rendered just before the quote went stale.
-                        if (!params || !quote || Date.now() - quote.received_at > QUOTE_STALE_MS || error) return;
+                        // Re-checked at click time; the server also rejects the buy if the price rose above ask_price.
+                        if (!params || !quote || error) return;
                         store.buy(params, quote.ask_price);
                     }}
                 >
