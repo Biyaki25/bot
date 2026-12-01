@@ -32,6 +32,7 @@ import {
     LabelPairedPercentCaptionRegularIcon,
     LabelPairedPuzzlePieceTwoCaptionBoldIcon,
     LabelPairedSearchCaptionRegularIcon,
+    LabelPairedShieldCheckCaptionRegularIcon,
     LabelPairedSignalCaptionRegularIcon,
     LabelPairedSlidersCaptionRegularIcon,
     LabelPairedUsersCaptionRegularIcon,
@@ -60,6 +61,7 @@ const Agent = lazy(() => import('../agent'));
 const CopyTrading = lazy(() => import('../copy-trading'));
 const AnalysisTool = lazy(() => import('../analysis-tool'));
 const ManualTrader = lazy(() => import('../manual-trader'));
+const RiskCalculator = lazy(() => import('../risk-calculator'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -108,6 +110,7 @@ const AppWrapper = observer(() => {
         'copy_trading',
         'analysis_tool',
         'manual_trader',
+        'risk_calculator',
     ];
     const { isDesktop } = useDevice();
     const location = useLocation();
@@ -127,7 +130,7 @@ const AppWrapper = observer(() => {
 
     React.useEffect(() => {
         const el_dashboard = document.getElementById('id-dbot-dashboard');
-        const el_last_tab = document.getElementById('id-manual-trader');
+        const el_last_tab = document.getElementById('id-risk-calculator');
 
         const observer_dashboard = new window.IntersectionObserver(
             ([entry]) => {
@@ -640,6 +643,27 @@ const AppWrapper = observer(() => {
                                     }
                                 >
                                     <ManualTrader />
+                                </Suspense>
+                            </div>
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedShieldCheckCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--tab-icon-risk-calculator)'
+                                        />
+                                        <Localize i18n_default_text='Risk Calculator' />
+                                    </>
+                                }
+                                id='id-risk-calculator'
+                            >
+                                <Suspense
+                                    fallback={
+                                        <ChunkLoader message={localize('Please wait, loading risk calculator...')} />
+                                    }
+                                >
+                                    <RiskCalculator />
                                 </Suspense>
                             </div>
                         </Tabs>
