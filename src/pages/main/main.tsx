@@ -28,6 +28,7 @@ import {
     LabelPairedGrid2CaptionRegularIcon,
     LabelPairedLightbulbCaptionRegularIcon,
     LabelPairedObjectsColumnCaptionRegularIcon,
+    LabelPairedPercentCaptionRegularIcon,
     LabelPairedPuzzlePieceTwoCaptionBoldIcon,
     LabelPairedSearchCaptionRegularIcon,
     LabelPairedSignalCaptionRegularIcon,
@@ -56,6 +57,7 @@ const DigitPsychology = lazy(() => import('../digit-psychology'));
 const Tools = lazy(() => import('../tools'));
 const Agent = lazy(() => import('../agent'));
 const CopyTrading = lazy(() => import('../copy-trading'));
+const AnalysisTool = lazy(() => import('../analysis-tool'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -102,6 +104,7 @@ const AppWrapper = observer(() => {
         'tools',
         'agent',
         'copy_trading',
+        'analysis_tool',
     ];
     const { isDesktop } = useDevice();
     const location = useLocation();
@@ -121,7 +124,7 @@ const AppWrapper = observer(() => {
 
     React.useEffect(() => {
         const el_dashboard = document.getElementById('id-dbot-dashboard');
-        const el_last_tab = document.getElementById('id-copy-trading');
+        const el_last_tab = document.getElementById('id-analysis-tool');
 
         const observer_dashboard = new window.IntersectionObserver(
             ([entry]) => {
@@ -592,6 +595,27 @@ const AppWrapper = observer(() => {
                                     }
                                 >
                                     <CopyTrading />
+                                </Suspense>
+                            </div>
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedPercentCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--tab-icon-analysis-tool)'
+                                        />
+                                        <Localize i18n_default_text='Analysis Tool' />
+                                    </>
+                                }
+                                id='id-analysis-tool'
+                            >
+                                <Suspense
+                                    fallback={
+                                        <ChunkLoader message={localize('Please wait, loading analysis tool...')} />
+                                    }
+                                >
+                                    <AnalysisTool />
                                 </Suspense>
                             </div>
                         </Tabs>
