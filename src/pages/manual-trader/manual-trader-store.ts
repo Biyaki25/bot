@@ -2,6 +2,7 @@ import { makeAutoObservable, runInAction } from 'mobx';
 import { TContractType, TProposalParams, TTradeType } from './contract-config';
 import {
     getOptionsAccounts,
+    getSignedOutReason,
     getTradingSocketUrl,
     hasOptionsAccessToken,
     onOptionsAuthChange,
@@ -51,6 +52,8 @@ class ManualTraderStore {
     has_token = hasOptionsAccessToken();
     accounts: TOptionsAccount[] = [];
     accounts_error = '';
+    is_loading_accounts = false;
+    signed_out_reason = getSignedOutReason();
 
     status: TTradeStatus = 'idle';
     contract: TOpenContract | null = null;
@@ -67,10 +70,19 @@ class ManualTraderStore {
         onOptionsAuthChange(() => {
             runInAction(() => {
                 this.has_token = hasOptionsAccessToken();
+                this.signed_out_reason = getSignedOutReason();
+                if (!this.has_token) {
+                    this.accounts = [];
+                    this.accounts_error = '';
+                }
+                // Every new session starts on demo; real needs its confirmation again.
+                if (!this.is_busy) this.account_type = 'demo';
+                this.is_real_confirmed = false;
             });
             if (this.has_token) this.loadAccounts();
-            else runInAction(() => (this.accounts = []));
         });
+        // The token can arrive before this store exists (the OAuth callback runs before the tab loads).
+        if (this.has_token) this.loadAccounts();
     }
 
     get account() {
@@ -105,6 +117,7 @@ class ManualTraderStore {
     };
 
     loadAccounts = async () => {
+        this.is_loading_accounts = true;
         try {
             const accounts = await getOptionsAccounts();
             runInAction(() => {
@@ -113,6 +126,8 @@ class ManualTraderStore {
             });
         } catch (e) {
             runInAction(() => (this.accounts_error = getErrorMessage(e, 'Could not load your trading accounts.')));
+        } finally {
+            runInAction(() => (this.is_loading_accounts = false));
         }
     };
 

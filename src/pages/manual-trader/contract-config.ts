@@ -4,9 +4,6 @@ export type TDurationUnit = 't' | 's' | 'm';
 
 export const STAKE_LIMITS = Object.freeze({ MIN: 0.35, MAX: 100, DEFAULT: 1 });
 
-// Quotes older than this can't be bought: the price shown may no longer be the price paid.
-export const QUOTE_STALE_MS = 5000;
-
 type TTradeTypeConfig = {
     label: string;
     contracts: [TContractType, TContractType];

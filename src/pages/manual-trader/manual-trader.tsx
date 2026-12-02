@@ -11,7 +11,6 @@ import {
     DURATION_LIMITS,
     getBarrierRange,
     isStakeValid,
-    QUOTE_STALE_MS,
     STAKE_LIMITS,
     TContractType,
     TDurationUnit,
@@ -19,19 +18,11 @@ import {
     TTradeType,
 } from './contract-config';
 import { manual_trader_store as store } from './manual-trader-store';
+import TradingLogin from './trading-login';
 import useProposal from './use-proposal';
 import './manual-trader.scss';
 
 const DEFAULT_SYMBOL = '1HZ10V';
-
-const useNow = (interval_ms: number) => {
-    const [now, setNow] = React.useState(Date.now());
-    React.useEffect(() => {
-        const id = setInterval(() => setNow(Date.now()), interval_ms);
-        return () => clearInterval(id);
-    }, [interval_ms]);
-    return now;
-};
 
 type TQuoteCard = {
     label: string;
@@ -46,13 +37,10 @@ type TQuoteCard = {
 const QuoteCard = observer(
     ({ label, contract_type, params, stake, currency, can_trade, disabled_reason }: TQuoteCard) => {
         const { quote, error } = useProposal(params);
-        const now = useNow(1000);
-        const is_stale = !!quote && now - quote.received_at > QUOTE_STALE_MS;
 
         let reason = disabled_reason;
         if (!reason && error) reason = error;
         else if (!reason && !quote) reason = localize('Waiting for a quote…');
-        else if (!reason && is_stale) reason = localize('Quote is out of date. Waiting for a fresh price…');
         const is_disabled = !can_trade || !!reason || !params || !quote;
 
         return (
@@ -84,8 +72,8 @@ const QuoteCard = observer(
                     className='manual-trader__buy'
                     disabled={is_disabled}
                     onClick={() => {
-                        // Re-checked at click time: the button may have rendered just before the quote went stale.
-                        if (!params || !quote || Date.now() - quote.received_at > QUOTE_STALE_MS || error) return;
+                        // Re-checked at click time; the server also rejects the buy if the price rose above ask_price.
+                        if (!params || !quote || error) return;
                         store.buy(params, quote.ask_price);
                     }}
                 >
@@ -206,7 +194,7 @@ const ManualTrader = observer(() => {
     };
 
     let disabled_reason = '';
-    if (!store.has_token) disabled_reason = localize('Sign in again to enable trading (see the note above).');
+    if (!store.has_token) disabled_reason = localize('Log in with Deriv to trade (see above).');
     else if (store.accounts_error) disabled_reason = store.accounts_error;
     else if (!store.account)
         disabled_reason = localize('No active {{type}} options account found.', { type: store.account_type });
@@ -225,11 +213,7 @@ const ManualTrader = observer(() => {
     return (
         <div className='manual-trader'>
             <div className='manual-trader__body'>
-                {!store.has_token && (
-                    <p className='manual-trader__notice' role='status'>
-                        <Localize i18n_default_text='Live quotes are shown below. Buying needs a sign-in with Deriv’s new options API, and your current login does not provide one yet, so the Buy buttons are disabled.' />
-                    </p>
-                )}
+                <TradingLogin />
 
                 <section className='manual-trader__card'>
                     <div className='manual-trader__row'>
