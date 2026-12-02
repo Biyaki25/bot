@@ -115,6 +115,13 @@
             &__active-line {
                 background-color: #6ee7b7;
                 transition: none;
+
+                // On desktop the tabs wrap onto two rows, but this line is positioned for a
+                // single row and would land under the wrong row. The active tab keeps its dark
+                // background (&__active) as the marker.
+                @include desktop-screen {
+                    display: none;
+                }
             }
 
             &__active {
@@ -145,24 +152,25 @@
                 // desktop width, and overflow-x: auto makes tabs past that point (including
                 // the last one) reachable by scrolling within whatever room is actually left.
                 @include desktop-screen {
-                    // The bar is capped to stop short of the right edge so it never runs under
-                    // .main__run-strategy-wrapper (the top-right "Bot is not running" button) —
-                    // that keeps the button clear and on top instead of the scrolling tab strip
-                    // repainting over it. The button ("Bot is not running" — a full sentence) is
-                    // wide, so reserve 34rem (18rem left the last tabs tucked under it; 26rem
-                    // still left ~2cm of the bar's edge overlapping the button).
-                    max-width: min(108rem, calc(100% - 34rem));
+                    // The green bar spans the full page width and every tab stays visible: tabs
+                    // wrap onto more rows instead of hiding behind a horizontal scroll.
+                    // .main__run-strategy-wrapper (the top-right "Bot is not running" button,
+                    // position: absolute, z-index: 2) sits over the right end of the FIRST row
+                    // only, so a floated spacer reserves that space on row 1 alone and the rows
+                    // below use the full width. Floats need inline content, so the list is a
+                    // block and its tabs are inline-flex.
+                    display: block;
 
-                    // Trailing scroll overrun so the last tabs (Agent, Copy Trading) can still be
-                    // scrolled fully into view within the capped bar rather than staying off-edge.
-                    padding-inline-end: 24rem;
-                    overflow-x: auto;
-                    overflow-y: hidden;
-                    scrollbar-width: none;
-                    -ms-overflow-style: none;
+                    &:before {
+                        content: '';
+                        float: inline-end;
+                        width: 34rem;
+                        height: 4.8rem;
+                    }
 
-                    &::-webkit-scrollbar {
-                        display: none;
+                    .dc-tabs__item {
+                        display: inline-flex;
+                        vertical-align: top;
                     }
                 }
 
