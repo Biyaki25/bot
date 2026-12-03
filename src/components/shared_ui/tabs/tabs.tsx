@@ -31,6 +31,8 @@ type TTabsProps = {
     is_full_width?: boolean;
     is_overflow_hidden?: boolean;
     is_scrollable?: boolean;
+    // Rendered directly below the tab bar and above the active tab's content.
+    list_footer?: React.ReactNode;
     onTabItemClick?: (active_tab_index: number) => void;
     should_update_hash?: boolean;
     single_tab_has_no_label?: boolean;
@@ -56,6 +58,7 @@ const Tabs = ({
     is_full_width = false,
     is_overflow_hidden = false,
     is_scrollable = false,
+    list_footer,
     onTabItemClick,
     should_update_hash = false,
     single_tab_has_no_label = false,
@@ -225,6 +228,7 @@ const Tabs = ({
                         )}
                     </ThemedScrollbars>
                 </ul>
+                {list_footer}
             </div>
             <div
                 className={classNames('dc-tabs__content', {
