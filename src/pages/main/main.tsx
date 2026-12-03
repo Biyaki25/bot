@@ -118,6 +118,29 @@ const AppWrapper = observer(() => {
     const [left_tab_shadow, setLeftTabShadow] = useState<boolean>(false);
     const [right_tab_shadow, setRightTabShadow] = useState<boolean>(false);
 
+    // On desktop the tab bar wraps onto more rows and the Run strip sits under it, so it is
+    // taller than the single 4.9rem row that fixed offsets (Bot Builder's top, the run panel's
+    // top, --tab-content-height, ...) were written for. Publish the extra height so those
+    // offsets can follow the real header.
+    useEffect(() => {
+        const root = document.documentElement;
+        const header = document.querySelector<HTMLElement>('.dc-tabs__list--header--main__tabs');
+        if (!isDesktop || !header || typeof ResizeObserver === 'undefined') {
+            root.style.removeProperty('--main-tabs-extra-height');
+            return undefined;
+        }
+        const SINGLE_ROW_HEIGHT = 49;
+        const observer = new ResizeObserver(() => {
+            const extra = Math.max(0, Math.round(header.getBoundingClientRect().height) - SINGLE_ROW_HEIGHT);
+            root.style.setProperty('--main-tabs-extra-height', `${extra}px`);
+        });
+        observer.observe(header);
+        return () => {
+            observer.disconnect();
+            root.style.removeProperty('--main-tabs-extra-height');
+        };
+    }, [isDesktop]);
+
     let tab_value: number | string = active_tab;
     const GetHashedValue = (tab: number) => {
         tab_value = location.hash?.split('#')[1];
@@ -331,7 +354,19 @@ const AppWrapper = observer(() => {
                 >
                     <div>
                         {!isDesktop && left_tab_shadow && <span className='tabs-shadow tabs-shadow--left' />}{' '}
-                        <Tabs active_index={active_tab} className='main__tabs' onTabItemClick={handleTabChange} top>
+                        <Tabs
+                            active_index={active_tab}
+                            className='main__tabs'
+                            onTabItemClick={handleTabChange}
+                            top
+                            list_footer={
+                                isDesktop && (
+                                    <div className='main__run-bar'>
+                                        <RunStrategy />
+                                    </div>
+                                )
+                            }
+                        >
                             <div
                                 label={
                                     <>
@@ -673,7 +708,6 @@ const AppWrapper = observer(() => {
             </div>
             <DesktopWrapper>
                 <div className='main__run-strategy-wrapper'>
-                    <RunStrategy />
                     <RunPanel />
                 </div>
                 <ChartModal />
